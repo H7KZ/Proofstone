@@ -379,6 +379,33 @@ and nothing committed. `scripts/spike/bds/bds-spike.sh` gained `TRANSPORT`, and 
 
 **Verify.** `bash scripts/gates.sh --max-workers=1`; `bash scripts/dockerlock.sh ./gradlew :conformance:run -Dproofstone.cells=paper@1.21.11 -Dproofstone.repeat=100 --tests '*ConformanceSmokeTest.c02*' --no-parallel --max-workers=1` (PROOFSTONE_ACCEPT_EULA=true in the environment)
 
+### T-M12-18 · Per-row conformance evidence for paper@1.21.4 and paper@1.21.7 (ADR-0015): two findings, no promotion
+- tier: sonnet
+- depends: T-M12-17
+- modules: docs/plan
+- adrs: 0015
+- specs: -
+- test-first: no
+
+**Goal.** Decide, on ADR-0015 evidence, whether paper@1.21.4 and paper@1.21.7 move from `experimental` to `required`.
+
+**Do.** One `:conformance:run -Dproofstone.cells=<row>` per row under `scripts/dockerlock.sh`, EULA in the environment, XML read.
+
+**Don't.** Promote a row on a run with a failure, retry a red run, weaken or skip a test, change an agent.
+
+**Result (2026-11-28).** Not promoted. Both rows stay `experimental`. C01 to C08 all ran and passed on both rows (C03 to C08 and the smoke test: `skipped="0" failures="0" errors="0"`), but each run has other failures, which ADR-0015 does not allow ("no failure and no error in the JUnit XML"):
+- **paper@1.21.4 (3 failures) and paper@1.21.7 (2 failures): `CD01DataPackFunctionTest` and `CD02DataPackRecipeTest`.** `INVALID test declaration: declared data pack file/proofstone-e2e.zip did not load` (server enabled `[vanilla, file/bukkit, paper]`). These two tests are matrixed to `latest` only, so they run on an older row only because `-Dproofstone.cells` forces them, and the test pack declares `min_format`/`max_format` 121 (data format of 26.3), which these servers do not accept. A harness artefact of forcing, not a defect of the rows. Fix is a card of its own (a pack that older rows load, or the matrix's skip applied to a forced cell).
+- **paper@1.21.4 only: `ConformanceItemPdcTest`.** `a list tag is reported, not dropped`: expected a `Map`, was `int[]` (`[1, 2]`). The agent reports a PDC list tag as an int array on 1.21.4; 1.21.7 reports it as a map. A real, row-specific agent finding (T-M12-07 verified `ItemView.pdc` on 1.16.5 to 1.18.2 and 26.3 only).
+- CR01/CR02 (resource pack) skip with reasons on both rows, as designed.
+
+**Follow-ups (not started).** (1) the data pack for forced older cells; (2) the `pdc` list-tag shape on paper@1.21.4 (agent, needs the read-only subagent review). Promote after both are green, per ADR-0015.
+
+**Acceptance.**
+- [x] One per-row run each for paper@1.21.4 and paper@1.21.7, XML read.
+- [x] The outcome recorded; no row promoted on a red run, no retry.
+
+**Verify.** `bash scripts/gates.sh --max-workers=1`
+
 ### T-M12-14 · Cells allow flight: no anti-fly kick for a client waiting for its chunk
 - tier: haiku
 - depends: —
