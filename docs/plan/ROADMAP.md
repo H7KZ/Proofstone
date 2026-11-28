@@ -2701,3 +2701,7 @@ All 8 runs: failures 0, errors 0, 0 join-stall reports. Skips carry reasons and 
 - **T-M8-26:** started on request, closed at its first step: a pre-patched Mojang jar is rejected (AGENTS.md: never commit or ship Mojang binaries). See the card.
 - **paper@1.21.4 and 1.21.7** stay `experimental` (ADR-0015 needs per-row conformance evidence; the hosted series is not that).
 - **Scratch and evidence branches** cleaned up.
+
+## Ledger update (2026-11-28, rows): paper@1.21.4 and paper@1.21.7 are `required`
+
+T-M12-18 found two failures on the per-row runs; T-M12-19 cleared both (the data pack's formats; C-I01's unsupported-tag fixture, which paper@1.21.4 coerced itself, so no agent change) and promoted both rows on a clean run: 28 tests, 0 failures, 0 errors, 7 reasoned skips each (ADR-0015). This supersedes "stay `experimental`" in the ledgers above. Open for the maintainer: the self-hosted runner's ghcr.io pull (403; e2e and release no longer use it) and deleting `C:\pw` (a recursive delete outside a repo, which the guard refuses).
