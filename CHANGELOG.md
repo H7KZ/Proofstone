@@ -17,6 +17,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the 
   Geyser requires to match the login (T-M12-10).
 
 ### Fixed
+- paper@1.21.4 and paper@1.21.7 are `required` rows (per-row conformance: 28 tests, 0 failures; ADR-0015). The conformance data pack now declares formats 61 to 121, and C-I01 uses a tag every version reports as unsupported (T-M12-18, T-M12-19).
 - Bridged cells no longer stall a join after `LoginFinished` (about 1 in 100 before): ViaProxy starts with `--compression-threshold -1`, which removes the second auto-read pair of a data race in ViaProxy's `ChannelUtil` (0 stalls in 1000 bridged joins; T-M12-15, T-M12-17).
 - Paper-family and loader cells set `allow-flight=true`: the vanilla anti-fly check kicked a test client with `was kicked for floating too long!`, which the
   error-log guard turned into a red test (folia@26.3, Disenchantment's `BedrockMenuE2E`, 2 of 5 repeats, seen in a slow first repeat; why the client floated was not reproduced; T-M12-14).

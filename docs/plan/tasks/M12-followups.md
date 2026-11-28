@@ -398,11 +398,37 @@ and nothing committed. `scripts/spike/bds/bds-spike.sh` gained `TRANSPORT`, and 
 - **paper@1.21.4 only: `ConformanceItemPdcTest`.** `a list tag is reported, not dropped`: expected a `Map`, was `int[]` (`[1, 2]`). The agent reports a PDC list tag as an int array on 1.21.4; 1.21.7 reports it as a map. A real, row-specific agent finding (T-M12-07 verified `ItemView.pdc` on 1.16.5 to 1.18.2 and 26.3 only).
 - CR01/CR02 (resource pack) skip with reasons on both rows, as designed.
 
-**Follow-ups (not started).** (1) the data pack for forced older cells; (2) the `pdc` list-tag shape on paper@1.21.4 (agent, needs the read-only subagent review). Promote after both are green, per ADR-0015.
+**Follow-up: done in T-M12-19** (both findings were test-side; rows promoted).
 
 **Acceptance.**
 - [x] One per-row run each for paper@1.21.4 and paper@1.21.7, XML read.
 - [x] The outcome recorded; no row promoted on a red run, no retry.
+
+**Verify.** `bash scripts/gates.sh --max-workers=1`
+
+### T-M12-19 · paper@1.21.4 and paper@1.21.7 promoted to `required` (ADR-0015)
+- tier: sonnet
+- depends: T-M12-18
+- modules: conformance, docs/plan
+- adrs: 0015
+- specs: -
+- test-first: no
+
+**Goal.** Clear the two findings of T-M12-18, then promote both rows on a clean per-row conformance run.
+
+**Do.** Two test fixes, each in its own commit with its reason; then one `:conformance:run -Dproofstone.cells=<row>` per row, XML read.
+
+**Don't.** Retry a red run, skip a test, change an agent, promote on a run with a failure.
+
+**Result (2026-11-28).**
+- The data pack declares `pack_format`, `supported_formats` and `min_format`/`max_format` (61 to 121) together: CD01 and CD02 pass on paper@1.21.4, paper@1.21.7 and paper@26.3.
+- The PDC finding was the fixture, not the agent: paper@1.21.4 itself coerces the int list `[1,2]` to `int[]`, so it is not an unsupported tag there. C-I01 now uses a list of compounds (`[{a:1b}]`), which is unsupported on every version: pass on 1.18.2, 1.21.4, 1.21.7, 26.3. No agent change.
+- Per-row runs: **paper@1.21.4 and paper@1.21.7 each 28 tests, 0 failures, 0 errors, 7 skips with reasons** (FOLIA_REGIONS 2, RESOURCE_PACKS 4, SIMULATED_BEDROCK 1). Both rows are `required` in `versions.yml`.
+- Not run: the fabric and neoforge cells that share the data pack (loader rows, experimental, ADR-0017).
+
+**Acceptance.**
+- [x] Per-row run clean for paper@1.21.4 and paper@1.21.7, XML read, skips reasoned.
+- [x] `bash scripts/gates.sh --max-workers=1` green.
 
 **Verify.** `bash scripts/gates.sh --max-workers=1`
 
