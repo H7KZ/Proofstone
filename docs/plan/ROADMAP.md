@@ -2693,3 +2693,11 @@ All 8 runs: failures 0, errors 0, 0 join-stall reports. Skips carry reasons and 
 - Runner-selection security review flag (`_runner.yml`, `RUNNER_TOKEN`, secrets-bearing jobs on a shared persistent runner). Not changed.
 - Rows paper@1.21.4 and 1.21.7 stay `experimental` until per-row conformance evidence (ADR-0015). T-M8-26 not started. Tags, Central and image publishing untouched.
 - Delete scratch (outside any repo): in `C:\pw`: `T-M12-*`, `led*`, `dis-ev-*`, `gradle-home-*`, `vp-image`, `vp-stress`, `viaproxy-build`, `viaproxy-src`, `m1209-scratch`, `nukkit-cache`, `bds-cache`, `ev-m12*`, `t121*`, `dis-series*`; the worktree `.claude/worktrees/agent-a73c3f12ea3a78e02`; the untracked `CONTINUATION-PROMPT.md`; Disenchantment evidence branches `test/series-hosted`, `test/series-hosted2`, `test/series-hosted3`, `test/pin-hosted`.
+
+## Ledger update (2026-11-28, closing): maintainer items done
+
+- **Upstream report filed:** [ViaVersion/ViaProxy#816](https://github.com/ViaVersion/ViaProxy/issues/816) (the race in `ChannelUtil`, evidence and the `--compression-threshold -1` workaround).
+- **Runner hardening:** Disenchantment #103 (merged, its own PR e2e ran hosted: 8 of 8 cells green) runs e2e and release on hosted runners only (`hosted-only: true`): the self-hosted runner's ghcr.io 403 no longer makes PR e2e invalid, and the release job (contents:write, Modrinth/CurseForge tokens) leaves the shared persistent runner. This addresses the runner-selection review flag. The runner's own Docker credentials are still broken; it is now unused by e2e and release.
+- **T-M8-26:** started on request, closed at its first step: a pre-patched Mojang jar is rejected (AGENTS.md: never commit or ship Mojang binaries). See the card.
+- **paper@1.21.4 and 1.21.7** stay `experimental` (ADR-0015 needs per-row conformance evidence; the hosted series is not that).
+- **Scratch and evidence branches** cleaned up.
