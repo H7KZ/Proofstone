@@ -22,7 +22,7 @@ The plugin carries two injected bugs, both off by default, so the suite can prov
 ## Boundaries
 
 - Proofstone is consumed from **mavenLocal only**: `io.github.h7kz.proofstone:proofstone-{api,core,drivers-mcpl}` at version
-  `0.2.0`. The version is pinned as `proofstone.version` in `pom.xml`, the same value as the `proofstone` key in
+  `0.2.1`. The version is pinned as `proofstone.version` in `pom.xml`, the same value as the `proofstone` key in
   `gradle/libs.versions.toml`. The checkout's own version is built and read from mavenLocal, not from Maven Central (released versions are there since 0.1.0; no published
   snapshot is ever used).
 - The agent jar (`platforms/bukkit/agent/build/libs/agent-all.jar`) is a plugin, not a library. It is built from this

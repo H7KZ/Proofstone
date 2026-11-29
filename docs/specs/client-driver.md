@@ -114,6 +114,10 @@ What ran first (T-M8-01, Fabric 26.3, [fabric.md](../platforms/fabric.md) Capabi
     `FAILED_DOWNLOAD` after a wrong hash on a required pack still reached play. `FAIL_DOWNLOAD` itself was run in unit tests
     only.
 - **A join that fails** says why the pack was not taken: the `could not join` message adds `resource packs: <url>: <problem>`.
+- **A join the server ends early** (a kick or a close before the first health packet) names how far the client got: the `could not join`
+  message adds `the join ended at <stage> (<summary>)` from the same transcript as a timeout, and always `last packet received: <packet>`
+  (T-M12-01). A kick is not a stall: the stage is where the client stopped, not why the server ended the join. A join that already
+  reached the first health packet adds no stage.
 - **Source rule: never the internet.** The driver downloads only from under the source base URL, with one GET that follows
   no redirect. A push with any other URL is recorded; `DECLINE` and `FAIL_DOWNLOAD` are sent as declared, and `ACCEPT` on it
   disconnects with a `ClientDriverException` naming the URL and this rule. Nothing is unpacked or rendered.
@@ -163,7 +167,8 @@ that never sends the first `SetHealth` still fails as `JOIN_TELEPORT_HELD_NO_HEA
 - Core puts the server and ViaProxy on one Docker network (the server has the alias `server`) and starts
   `ghcr.io/viaversion/viaproxy@<digest>` (`drivers.viaproxy` in `versions.yml`; a `TODO` digest is an error):
   - in `cli` mode, with the image entrypoint overridden, so no file is copied or mounted;
-  - `--target-address server:25565`, `--target-version <row mc>`, `--auth-method NONE` (offline), and
+  - `--target-address server:25565`, `--target-version <row mc>`, `--auth-method NONE` (offline),
+    `--compression-threshold -1` (no compression on the proxy-to-client leg; it removes a data race in ViaProxy, T-M12-17), and
     `--bind-address 0.0.0.0:25568`;
   - ready when the bind port is in the container's listening socket table.
 - The driver connects to ViaProxy's mapped port, and `Cell.bridged()` returns true. Reports and display names say
@@ -200,7 +205,7 @@ Decision: [ADR-0018](../adr/0018-bedrock-driver-geyser-cells.md). Facts: [geyser
   encryption handshake, resource-pack answers (have-all then completed), `START_GAME`, chunk radius, `SetLocalPlayerAsInitialized`
   at the spawn status. Item definitions come from the start-game and item-registry data with a raised read limit (the spike's two
   decode errors). An unknown field or packet the driver reads is an error naming it.
-- **Stages.** `RAKNET_CONNECT`, `NETWORK_SETTINGS`, `LOGIN_SENT`, `ENCRYPTION_HANDSHAKE`, `RESOURCE_PACKS`, `START_GAME`,
+- **Stages.** `RAKNET_CONNECT` (or, on NetherNet, `SIGNALLING` and `NETHERNET_CONNECT`), `NETWORK_SETTINGS`, `LOGIN_SENT`, `ENCRYPTION_HANDSHAKE`, `RESOURCE_PACKS`, `START_GAME`,
   `SPAWN_STATUS`. A timeout is a `JoinTimeoutException` (message starts `timed out joining`); a server disconnect message is a
   `ClientDriverException` quoting it (for example `Please log into Xbox to join this server.`, which means login validation is on).
 - **v1 surface.** Chat, command (a command request), text and system messages in (`awaitMessage`), inventory and position read,

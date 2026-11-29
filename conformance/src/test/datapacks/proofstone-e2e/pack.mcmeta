@@ -1,7 +1,9 @@
 {
   "pack": {
-    "description": "Proofstone T-M8-09 conformance data pack (26.3: data format 121.0)",
-    "min_format": 121,
+    "description": "Proofstone conformance data pack (data format 61 to 121)",
+    "pack_format": 61,
+    "supported_formats": { "min_inclusive": 61, "max_inclusive": 121 },
+    "min_format": 61,
     "max_format": 121
   }
 }

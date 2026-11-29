@@ -163,6 +163,78 @@ Microsoft discovery names, by the server at the first login, answered by the sta
 | r7 | `JOINS=2` | **rc 0 twice**: `PLAYER_SPAWN` at 2,705 ms and 1,308 ms, hook `{"players":["PsNether1"]}` and `["PsNether2"]`, server log "logged in", agent lists nobody after each leave | |
 | r8 | `XBOX_AUTH=true`, `JOINS=1` | rc 3 as expected: probe shows `onlineAuth:true, selfSignedAuth:false`, the NetherNet connect with the self-made identity still succeeds (token trust `ANY`), then `DISCONNECT NOT_AUTHENTICATED` at login: the refusal is at the login chain, as on RakNet | |
 
+## T-M12-09: the driver host joins over NetherNet (2026-11-25)
+
+The driver host (`drivers/bedrock`, shaded jar) joined PowerNukkitX 3.0.6 through its RPC with `"transport":"nethernet"`. Invocation (Git Bash, repo
+root, driver jar built by `:drivers:bedrock:shadowJar`; same server side, jar cache and sha256 check as the spike runs above):
+
+```bash
+PROOFSTONE_ACCEPT_EULA=true MSYS_NO_PATHCONV=1   bash scripts/dockerlock.sh bash scripts/spike/nethernet/driver-host-join.sh build/spike/nethernet/<run>
+```
+
+The script joins, asks the agent for the player list, leaves through the RPC and asks again. All runs: `EGRESS=closed`, one join.
+
+| Run | Result | Cause and change |
+|---|---|---|
+| r1 | red, `DISCONNECTED` at `NETHERNET_CONNECT` (`StacklessClosedChannelException`) | `BedrockChannelInitializer.initPacketCodec` reads the RakNet protocol option, which a NetherNet channel does not have (NullPointerException in the host log). The initialiser now adds the packet codec itself |
+| r2 | red, `invalidSkin` at `LOGIN_SENT` | the client data lacked the claims of a 1.26.60 client (r3, r4 above); added on every transport, `IsEduMode` stays out |
+| r3 | red, `JOIN_TIMEOUT` at `SPAWN_STATUS` (last packet `MoveEntityDeltaPacket`) | chunk radius 4 never reaches PowerNukkitX's 56 chunks (r6 above); NetherNet asks for 8, RakNet stays at 4 |
+| r4 | join green (2.7 s); the script's leave failed | script fault (a `` in the session id), not the host |
+| r5 to r7 | invalid | script faults (`set -e` on the failing leave, then a mangled edit of the script); no driver result |
+| r8 | green: joined in 2.5 s, agent lists `PsNether1`, leave `{"ok":true}`, agent empty | |
+| review | the sonnet review's findings applied (interrupt and `LinkageError` handling, ELF machine and stray-native checks in `checkShadedJar`, pin-line shape, an RPC test for an unknown transport) | |
+| a1, a2, a3 | **green, three separate invocations on the final code**: joined in 2,587 / 2,553 / 2,620 ms, agent lists `PsNether1`, leave OK, agent empty | |
+
+Facts the runs showed:
+- The probe (`GET /v1/join`) runs in `SIGNALLING`; the offer and answer exchange is inside the library's `connect`, so a failure there reports `NETHERNET_CONNECT`.
+- The native library loaded from the shaded jar by the classpath property `libdatachannel.native.datachannel-java.classpath` (one `.so` per architecture, because
+  both classifier jars use the same path). `tel.schich.libdatachannel` cannot be relocated: its `static native` methods are bound by JNI to that class name.
+- No Docker image change was needed: the pinned `java25` image has the OpenSSL 3 the native needs, and the natives travel in the jar. Not run: aarch64 (the library for it is in the jar, checked as ELF machine 183).
+- Still not run: BDS with a login it accepts (T-M12-11 below: it does not accept the unsigned one).
+
+## T-M12-10: the Geyser cell over NetherNet (2026-11-26)
+
+`-Dproofstone.geyser.transport=nethernet` (default `both`, RakNet) makes the cell write `bedrock.transport: nethernet` into Geyser's config, wait for
+Geyser's `Built-in signaling started on http://0.0.0.0:19132` line, and build the Bedrock driver with `nethernet`. Invocation (one per run):
+
+```bash
+PROOFSTONE_ACCEPT_EULA=true bash scripts/dockerlock.sh ./gradlew :conformance:run \
+  -Dproofstone.cells=geyser@2.12.1+paper@26.3 -Dproofstone.geyser.transport=nethernet --no-parallel --max-workers=1
+```
+
+| Run | Result | Cause and change |
+|---|---|---|
+| nn run 1 | red: 8 of 8 `INVALID`, `Please log into Xbox to join this server.` at `LOGIN_SENT`; NetherNet itself connected | Geyser's log: `Refused a login from ..., the login key does not match the admitted transport identity`. Geyser binds the offer identity's key to the login chain's key; PowerNukkitX 3.0.6 reads the offer identity unverified and never checked. The offer identity is now made with the session's own key pair |
+| nn2 run 1 | green: C-G01 to C-G05 pass, 3 reasoned skips (resource packs, forms, window clicks), 0 failures | |
+| acc 1 to 3 | green x3: 8 tests, 3 reasoned skips, 0 failures (see [M12-followups.md](../plan/tasks/M12-followups.md)) | three separate invocations on the final code, after the review |
+
+Facts: Geyser with `transport: nethernet` logs `Built-in signaling started on http://0.0.0.0:19132, with NetherNet on UDP port 19133` and no RakNet line;
+the join against Geyser needs the offer key to equal the login key (against PowerNukkitX it does not matter).
+
+## T-M12-11: BDS 1.26.66.1 over NetherNet (2026-11-26)
+
+**Result: BDS accepts the NetherNet transport and the self-made offer identity, and refuses the unsigned login all the same. T-M10-02 stays closed.**
+
+The binary is the one of [bds.md](bds.md) (written down before use, no new download): `https://www.minecraft.net/bedrockdedicatedserver/bin-linux/bedrock-server-1.26.66.1.zip`,
+98,095,547 bytes, sha256 `e87bcd95bec5cc34b065ca956825c6abb7a0c356ae79408302845069cecaa6bf`, checked again on 2026-11-26 from `/c/pw/bds-cache` (outside every repository, never
+committed); the links API still named that file for `serverBedrockLinux`. No account, token or secret; `online-mode=false`, `transport=nethernet`, `EGRESS=closed` (the stand-in answers every name).
+
+```bash
+PROOFSTONE_ACCEPT_EULA=true MSYS_NO_PATHCONV=1 SERVER_VERSION=2.11.0 NET_VERSION=1.0.0-beta JOIN2=1 \
+  bash scripts/dockerlock.sh bash scripts/spike/bds/bds-spike.sh build/spike/bds/<run>
+```
+
+| Run | Client | Result |
+|---|---|---|
+| b1 | the driver host RPC (`"transport":"nethernet"`) | `PROTOCOL_ERROR` at `LOGIN_SENT`, last packet `NetworkSettingsPacket`: BDS answered with a `PacketViolationWarningPacket`, which the library registers server-bound only, so the driver cannot decode it (as in T-M10-01 r3 to r5) |
+| b2 | the driver host, and `BdsJoinNn` (the T-M10-01 client with the violation packet decodable, over the driver host's own `NetherNetTransport`) | the driver host as b1. `BdsJoinNn`: probe `GET /v1/join` answered over HTTP (`motd=null`), NetherNet connected 859 ms in, `NetworkSettings` at 882 ms, login sent, then `VIOLATION type=MALFORMED_PACKET severity=TERMINATING_CONNECTION causeId=1 context=Connection Request invalid.` at 906 ms, `session closed: disconnect.closed` |
+
+What this shows:
+- BDS serves NetherNet signalling over plain HTTP on its game port, accepts the offer with an offer identity signed by a key made per run (no Xbox token), and carries the Bedrock batches: the transport is not what stops a join.
+- The refusal is the same text over NetherNet as over RakNet ([bds.md](bds.md) r4, r5): BDS checks the login chain, not the transport. With `online-mode=false` it still wants a chain it can verify. Nothing here can make one without an account.
+- Not run: BDS with a modified chain or client data (a guess without a hint in the text would be a fishing trip), `online-mode=true` (documented in bds.md: with no route out BDS stops itself after 60 s).
+- Verdict for the roadmap: BDS stays out of reach for an offline client; no BDS row, no BDS cell. Reopen only if a BDS build accepts an unsigned chain.
+
 ## Gotchas
 
 - PowerNukkitX 3.0.6 serves signalling on **TCP** 19132 and Query on UDP 19132, so NetherNet media gets an ephemeral UDP port per

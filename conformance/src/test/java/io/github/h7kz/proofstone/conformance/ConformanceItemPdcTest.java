@@ -21,7 +21,7 @@ import java.util.Map;
  * with no data has none.
  */
 @Proofstone
-@Matrix(platform = Platform.PAPER, versions = {"latest", "1.18.2"})
+@Matrix(platform = Platform.PAPER, versions = {"latest", "1.18.2", "1.17.1", "1.16.5"})
 @Matrix(platform = Platform.FOLIA, versions = {"latest"})
 @Matrix(platform = Platform.PURPUR, versions = {"latest"})
 @Matrix(platform = Platform.SPIGOT, versions = {"latest"})
@@ -32,7 +32,7 @@ class ConformanceItemPdcTest {
             + "\"proofstone:b\":3b,\"proofstone:s\":2s,\"proofstone:i\":70000,\"proofstone:l\":9000000000L,"
             + "\"proofstone:f\":1.5f,\"proofstone:d\":2.5d,\"proofstone:t\":\"hello\","
             + "\"proofstone:ba\":[B;1b,-2b],\"proofstone:ia\":[I;3,4],\"proofstone:la\":[L;5L,9000000000L],"
-            + "\"proofstone:c\":{\"proofstone:n\":7b},\"proofstone:odd\":[1,2]}";
+            + "\"proofstone:c\":{\"proofstone:n\":7b},\"proofstone:odd\":[{a:1b}]}";
 
     @CellTest
     void theServerReadsEveryCommonPdcTypeAndMarksTheOnesItCannotRead(Cell cell, Agent agent, Client client) {

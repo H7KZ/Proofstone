@@ -26,6 +26,13 @@ bridged Paper cell does not hold it.
 
 ## Gotchas
 
+- **A client held in the air is kicked for floating after 80 ticks unless the server allows flight (T-M12-14).** Vanilla's anti-fly check kicks with `<name> was kicked for floating too long!` (a WARN, so the
+  error-log guard fails the test). It was seen on folia@26.3 in Disenchantment's `BedrockMenuE2E`, 2 of 5 repeats, the slow first repeat (58 s, `BedrockMenuE2E` repeat 1 in run 45772976805). Every Paper-family cell now sets `ALLOW_FLIGHT=TRUE`
+  (the image writes `allow-flight=true` into `server.properties`, read from a booted folia@26.3 cell); loader cells do the same. The cause of the long float (a chunk still being generated for the first join) was
+  not reproduced, so this removes the kick, not the slow join. _folia@26.3 · T-M12-14_
+
+- **The `CONFIGURATION_STALLED` join stall of the bridged cells stalls at the ViaProxy hop, with Paper idle and silent (T-M12-02).** `paper@1.21.11` and every older row are bridged (client 777 through ViaProxy to the server); the counted loops, both sides and what was excluded are in [viaproxy.md](viaproxy.md) "The join stall after `LoginFinished`". An earlier version of this note called the cell native: it was not. The native cells (26.3) were not looped.
+
 - **A drag is answered in pieces (T-M11-09).** For each quick-craft stage (start, every add) 26.3 sends only a cursor update, because the
   driver's carried claim never matches. The end sends one `ContainerSetSlot` per changed slot (state id bumps), then the cursor update. `Window.drag`
   therefore waits for a counted sync and for the cursor update of the last stage, or a test reading `cursor()` on the first slot packet races. A creative
@@ -231,19 +238,37 @@ Dates are 2026-11-07 unless stated. Each entry gives the version(s) it was obser
   container, so tests can join one client per test.
 - **`saveConfig()` rewrites `config.yml`.** Bukkit drops comments and key order on a patch, so the agent snapshots the
   original bytes on the first patch and restore writes those bytes back. It does not re-save. (T-M2-03)
-- **Restore reloads the config, not the plugin.** `getConfig()` keeps the old in-memory values until `reloadConfig()`, so
-  restore writes the snapshot bytes and calls it. It no longer calls `disablePlugin`/`enablePlugin`: Paper closes a
-  disabled plugin's classloader, and a real plugin that loads classes lazily then fails to enable again (Disenchantment
-  6.5.12: `The plugin classloader ... has thrown a zip file error`, then `NullPointerException` in `setupConfig`). The
-  fixture plugin only survived because it loads every class on first enable. A plugin that caches config in `onEnable`
-  needs a reload hook. (T-M2-03, changed in T-M2-10.)
+- **Restore reloads the config in place, not the plugin.** `getConfig()` keeps the old in-memory values until the snapshot is loaded
+  back, so restore writes the snapshot bytes and loads them into the *same* config object. It must not call `reloadConfig()`, which
+  swaps in a new object: a plugin that holds `getConfig()` since `onEnable` (Disenchantment's static `config`) then never sees a later
+  patch. That showed as `DisabledWorldE2E` red in repeats 2 to 5 on every cell (T-M12-04, C-C03). It also no longer calls
+  `disablePlugin`/`enablePlugin`: Paper closes a disabled plugin's classloader, and a real plugin that loads classes lazily then fails
+  to enable again (Disenchantment 6.5.12: `The plugin classloader ... has thrown a zip file error`, then `NullPointerException` in
+  `setupConfig`). A plugin that copies config values into its own fields, or holds a `ConfigurationSection` taken in `onEnable`,
+  needs a reload hook: only the root object is kept, restored sections are new objects. (T-M2-03, changed in
+  T-M2-10 and T-M12-04.)
 - **A plugin loader asked for a class it does not hold warns.** Paper 1.18.2's `PluginClassLoader` answers through a global lookup in the
   other plugins' loaders and logs `Loaded class X from Y which is not a depend or softdepend of this plugin` under the asking plugin's
   name, which fails an error-log guard. The agent's event probe used to try every plugin loader in load order (the agent first), so
   probing a third-party event (Disenchantment's `PostDisenchantEvent`) logged it on paper@1.18.2 only. It now finds the owner with
   `ClassLoader#getResource` (own jar and parents only, no global lookup) and loads through that loader alone. (T-M6-111)
-  Open, not fixed: on paper@1.18.2 `GET /v1/datapacks` answers `500 zip file closed` after the reload cases, because the agent's own
-  `Class.forName` of a Paper class falls into the same global lookup and reaches the disabled fixture's closed loader.
+  Fixed in T-M12-03: `DataPackList` loads Paper classes through the server's own class loader (`Class.forName(name, false,
+  server loader)`), not the agent's plugin loader, and reads a pack's name through a public interface it implements (1.18.2 has no
+  `DiscoveredDatapack`). Other one-argument `Class.forName` calls in the agent (`Keys`, `WorldAccess`, `FoliaScheduler`) use the same
+  loader path and were not changed; none has failed.
+- **Paper 1.16.5 logs asynchronously, so a console command's reply used to come back blank (T-M12-12, 2026-11-25).** Its Log4j runs
+  `AsyncLogger` (Java 8), so an event reaches an appender on a background thread after the logging call has returned. The agent's
+  command capture removed its appender right after `dispatchCommand` and saw nothing (`seen=0`; the logger context and root were the
+  same, so it was not a wrong-context problem). The capture now logs a marker line (`proofstone-capture-end-<uuid>`, hidden from the
+  agent's log buffers) behind the command's events and waits up to 2 s for the appender to see it; the queue is first in, first out, so
+  everything the command logged is there by then. A synchronous logger delivers the marker before `emit` returns, so the wait costs
+  nothing there. If the marker never arrives (a root level above INFO), the capture warns in the server log and the error-log guard
+  fails the test, instead of a blank reply passing for "no output". The bridged paper@1.16.5 cell had been INVALID in conformance
+  (`list` gave a blank reply) until then.
+- **`ItemView.pdc` is verified from Bukkit 1.16.5 up (T-M12-07 and T-M12-12, 2026-11-25).** C-I01 passes on paper@1.17.1 and paper@1.16.5 in 3 of 3 separate invocations each
+  (`getKeys`, `has` and `get` all resolve, every type reads back), besides 1.18.2 and 26.3. paper@1.16.5 was INVALID until the async-logger fix
+  above (its own conformance failed before the test). 1.14 and 1.15 are not matrix rows. The agent checks the API shape at start-up, so a server without `getKeys` reports no `pdc` token
+  rather than an empty read.
 - **`ConfigurationSection.getValues(false)` leaves out jar defaults.** A key the plugin never wrote to `config.yml` reads
   through `get()` but is missing from `getValues`. `GET /v1/snapshot` reads `getKeys(true)` plus the defaults' keys, so
   the fixture's `greeting` shows as `hi`. (T-M4-12)

@@ -2448,3 +2448,260 @@ Merged into `develop` since the 2026-11-20 update:
 - NetherNet ADR: to file.
 - ViaProxy 1.8.8 stall: mechanism unproven.
 - `datapacks/list` `zip file closed` follow-up (2026-11-20 update): still open.
+
+## Ledger update (2026-11-23)
+
+**0.2.0 is on Maven Central.** Verified by HTTP: pom, jar, sources and javadoc return 200 for `proofstone-api`, `proofstone-core`,
+`proofstone-protocol` and `proofstone-drivers-mcpl` (16 of 16). GitHub Release `v0.2.0` is still a draft (maintainer publishes it).
+
+| Check | Result |
+|---|---|
+| `scripts/consumer-cleanroom.sh all 1` against Central | GREEN: gradle-run-1 and maven-run-1, each 2 tests, 0 skipped, 0 failures, 0 errors; every `io.github.h7kz.proofstone` file (api, core, protocol, drivers-mcpl: jar, module, pom) resolved from `repo.maven.apache.org`; one run per suite |
+
+**Decisions taken (maintainer delegated them: "decide yourself", 2026-11-23):**
+- ADR-0020 **Accepted**: ADR-0002 stays, no agent-side fault injection; suites use a test-owned support plugin.
+- ADR-0021 **Accepted**: NetherNet transport for the Bedrock driver (driver host and Geyser cell; BDS and PNX not in scope, BDS still needs
+  the maintainer's yes for the binary). Cards are not started.
+- Sponge stays unpromoted (RC only). No `v1` tag and no Marketplace listing before the GitHub Action moves to its own repository.
+
+**Still open:** McplDriver fast disconnect hides the join-stall stage; ViaProxy 1.8.8 stall mechanism unproven; `datapacks/list`
+`zip file closed` on paper@1.18.2; `patchConfig` restore; T-M8-26; join-stall flake class T-M6-109 (one `CONFIGURATION_STALLED` on
+paper@1.20.6, not reproduced in 2 reruns); `release.yml` dependency prefetch; `bootLogLines` coverage gap; `getKeys` on Bukkit 1.14-1.17;
+NetherNet cards; the T-M11-04 minor findings. Maintainer-only: publish the GitHub Release, delete scratch folders, set
+`PROOFSTONE_ACCEPT_EULA` on Disenchantment.
+
+## Ledger update (2026-11-24)
+
+**Proofstone:** #214 added experimental rows `paper@1.21.4` (build 232, protocol 769) and `paper@1.21.7` (build 32, protocol 772). Both stay
+`experimental`: ADR-0015 needs a per-row conformance run. #215 moved the `gates` job to GitHub-hosted runners (the 2 vCPU self-hosted runner
+cancelled it after about 19 minutes) and added JDK 25 to its setup. GitHub Release `v0.2.0` is published.
+
+**Disenchantment (consumer evidence):**
+- paper@1.20.6 red on `SpecialAnvilPlacementE2E` was a test race (the result slot was read before its packet arrived; the window had closed).
+  Fixed in Disenchantment#93 (`awaitSlot` for the expected book); unfixed local runs were 3 of 3 green, so the race needs host load.
+  All six hosted cells green after the fix.
+- paper@1.21.4: 3 of 3 clean (52 tests, 1 reasoned skip). paper@1.21.7: 2 of 3 clean; run 2 had one `CONFIGURATION_STALLED` join stall in
+  `RestrictionsE2E` (join-stall flake class, T-M6-109; a finding, not retried). Disenchantment#95 adds both cells and pins `7a684e9`.
+- Mutation check on Disenchantment (`mutation-check.py all`): M1 to M11 all RED.
+- Self-hosted Hetzner runners (2 vCPU) have no Maven and no `gh`, and the e2e cells hung to the 45 minute timeout on them; the e2e cells now
+  run hosted, Build and Verify stay self-hosted with a pinned Maven install.
+
+**Still open:** counted repeat runs (k of n) on all Disenchantment cells before the next release; McplDriver fast disconnect hides the join-stall
+stage; ViaProxy 1.8.8 stall mechanism; `datapacks/list` `zip file closed` on paper@1.18.2; `patchConfig` restore; T-M8-26; T-M6-109;
+`release.yml` dependency prefetch; `bootLogLines` coverage gap; `getKeys` on Bukkit 1.14-1.17; NetherNet cards (ADR-0021); T-M11-04 minor
+findings. None of these is carded yet. Maintainer-only: delete the scratch folders.
+
+## Ledger update (2026-11-24, later): counted repeat runs and follow-up cards
+
+Disenchantment master `e2e.yml` flake report, `-Dproofstone.repeat=5` per cell, hosted runners, one cell at a time, pin `7a684e9`
+(Disenchantment#96 and #97 merged first: Verify and the e2e Build job run hosted; master runs write the Gradle cache). Logs are local in
+`C:\pw\dis-ev-repeat`. Every cell is red; reds are findings, nothing was retried or weakened.
+
+| cell | run | result (5 repeats of the 51-test suite) |
+|---|---|---|
+| paper@1.18.2 | 45422784274 | 252 of 256 green; `DisabledWorldE2E` red in repeats 2 to 5; 6 reasoned skips |
+| paper@1.20.4 | 45452573168 | same; 6 reasoned skips |
+| paper@1.20.6 | 45411790684 | 252 of 256; repeat 1 `CONFIGURATION_STALLED` (join stall), `DisabledWorldE2E` red in repeats 3 to 5 |
+| paper@1.21.4 | 45411809166 | 252 of 256; `DisabledWorldE2E` red in repeats 2 to 5; no stall |
+| paper@1.21.7 | 45444989586 | `DisabledWorldE2E` red in repeats 2 to 5; `BedrockMenuE2E` repeat 3 join stall (`CONFIGURATION_STALLED`), repeat 5 red (cause not read) |
+| paper@1.21.11 | 45428008518 | 252 of 256; `DisabledWorldE2E` red in repeats 2 to 5 |
+| paper@26.3 | 45458720890 | 252 of 256; `DisabledWorldE2E` red in repeats 2 to 5 |
+| folia@26.3 | 45436347893 | 252 of 256; `DisabledWorldE2E` red in repeats 2 to 5 |
+
+- Reading: `DisabledWorldE2E` is green in single invocations and in repeat 1, and red from repeat 2 on, on all 8 cells. Not a version issue; a
+  repeat-mode leak, or a negative read that cannot be awaited. Hypothesis only; carded as T-M12-04 with this evidence. No repeat count
+  can be called clean until it is understood.
+- Join stalls (T-M6-109 class): paper@1.20.6 (repeat 1) and paper@1.21.7 (repeat 3) in this series, paper@1.18.2 and 1.20.6 once each on the
+  #96 PR run. Stage `CONFIGURATION_STALLED` every time.
+- Infra: repo.opencollab.dev did not serve `text-serializer-nbt-0.2.1.jar` to hosted runners in 5 of 12 builds (runs 45407182143 e2e Build and
+  1.20.4 cell, 45417893251, 45427392783, 45435524730). Not a test result; those cells were re-run after the Gradle cache write.
+
+Follow-up cards: [M12-followups.md](tasks/M12-followups.md), T-M12-01 to T-M12-11 (McplDriver stall stage, ViaProxy 1.8.8 mechanism,
+`datapacks/list`, `patchConfig` restore, `release.yml` prefetch, `bootLogLines`, `ItemView.pdc` `getKeys`, five NetherNet cards). T-M8-26,
+T-M6-109 and T-M11-13 already exist. None started.
+
+Maintainer-only: delete the scratch folders and worktrees (`C:\pw\t05`, `t06`, `t07`, `t99`, `.claude\worktrees\agent-a73c3f12ea3a78e02`, old
+`C:\pw\dis-ev-*`, `T-M11-*`, `gradle-home-*`, `m2-dis-*`, `cleanroom-*`, and this session's `dis-mut`, `trash`, `old-jars`, `m12-cards`, `led`).
+
+## Ledger update (2026-11-25): repeat runs after the T-M12-04 fix
+
+T-M12-04 merged as #218 (`677b6d2`): Bukkit agent restore loads the snapshot into the plugin's existing config object. C-C03
+(`ConformanceConfigRestoreTest`) was red before (held object kept `one` after the restore) and is green after, 3 of 3 separate invocations on
+paper@26.3 and 3 of 3 on paper@1.18.2, XML `skipped="0" failures="0" errors="0"`; an independent sonnet review ran, and its test findings were
+fixed. Disenchantment#98 pins `677b6d2`; all 8 cells green (paper@1.21.4 after one re-run of a failed dependency download).
+
+Hosted flake report on master, `-Dproofstone.repeat=5`, one cell at a time:
+
+| cell | run | result |
+|---|---|---|
+| paper@26.3 | 45486841310 | 5 of 5 clean |
+| paper@1.21.4 | 45492940403 | 5 of 5 clean |
+| paper@1.20.6 | 45496607795 | 5 of 5 clean |
+| paper@1.18.2 | 45500309177 | RED: repeat 1 `CONFIGURATION_STALLED` join stall in `EconomyE2E.grindstoneExtractChargesItsOwnPrice`; the other 4 repeats passed; the flake gate then reported the differing verdicts (FAIL, PASS) |
+| paper@1.20.4 | 45505160327 | 5 of 5 clean |
+| paper@1.21.7 | 45508521243 | 5 of 5 clean |
+| paper@1.21.11 | 45514106025 | 5 of 5 clean |
+| folia@26.3 | 45519342244 | 5 of 5 clean |
+
+So 7 of 8 cells are 5 of 5 clean and one is a join stall of the T-M6-109 class (cards T-M12-01 and T-M12-02). `DisabledWorldE2E` is green in every
+repeat on every cell. The earlier series (all 8 red) is in the 2026-11-24 addendum above.
+
+**Still open:** T-M12-01 to T-M12-03 and T-M12-05 to T-M12-11 (none started); T-M8-26; T-M6-109. The repeat count on paper@1.18.2 stays red until a
+clean 5 of 5; it is a flake finding, not a test defect. Rows paper@1.21.4 and 1.21.7 stay `experimental` until their per-row conformance
+evidence (ADR-0015). Maintainer-only: delete the scratch folders (list in the 2026-11-24 addendum, plus `C:\pw\led2`, `C:\pw\ev-m1204`,
+`C:\pw\dis-ev-repeat2`).
+
+## Ledger update (2026-11-25, later): T-M12 cards merged, final repeat series
+
+Merged on develop (all `gates` green, real-server evidence in each PR): T-M12-04 #218 (patchConfig restore keeps the config object), T-M12-03 #220
+(`datapacks/list` on paper@1.18.2), T-M12-07 #221 (`ItemView.pdc` verified on paper@1.17.1 and, after T-M12-12, paper@1.16.5), T-M12-06 #222
+(bootLogLines boundary pinned), T-M12-01 #223 (a disconnect names the join stage), T-M12-13 #225 (spigot@26.3 re-pinned: three fresh builds
+agreed, the old digest no longer built), T-M12-12 #224 (a console reply is captured on async loggers: Paper 1.16.5 on Java 8 logs through
+Log4j `AsyncLogger`, and the capture detached before the reply arrived, so the bridged 1.16.5 cell was INVALID in conformance 3 of 3). Four
+independent sonnet reviews ran (T-M12-04, -03, -01, -12); their findings were applied. Two fixes started from a wrong first guess and were
+corrected by evidence (T-M12-12: not a wrong logger context; T-M12-03: a second missing class on 1.18.2).
+
+Disenchantment pins Proofstone `d073d4c` (#99); all 8 e2e cells green. Hosted flake report, `-Dproofstone.repeat=5`, one cell at a time:
+
+| cell | run | result |
+|---|---|---|
+| paper@26.3 | 45612788429 | 5 of 5 clean |
+| paper@1.21.4 | 45618026411 | 5 of 5 clean |
+| paper@1.18.2 | 45628661557 | 5 of 5 clean |
+| paper@1.20.4 | 45632844467 | 5 of 5 clean |
+| paper@1.21.7 | 45636578418 | 5 of 5 clean |
+| folia@26.3 | 45649997660 | 5 of 5 clean |
+| paper@1.21.11 | 45643810824 | RED: one `CONFIGURATION_STALLED` join stall (`EraseModeE2E`, repeat 3); the other 4 repeats passed |
+| paper@1.20.6 | 45624862028 | INVALID: one test class's server never booted (`Network is unreachable` while Paper downloaded `mojang_1.20.6.jar`); not a plugin or harness result |
+| paper@1.20.6 (re-run) | 45656217998 | RED: one `CONFIGURATION_STALLED` join stall (`SpecialAnvilE2E`, repeat 1); the other 4 repeats passed |
+
+Reading: 6 of 8 cells are 5 of 5 clean. The only reds left are single join stalls, `CONFIGURATION_STALLED` (login acknowledged, configuration never
+finished), the T-M6-109 class, on 2 of 8 cells; no repeat failed for any other reason. That flake class is still unexplained, and a release
+claim cannot pass 5 of 5 on every cell while it exists. T-M12-01 now makes a disconnect-shaped stall name its stage, which narrows the next
+look. Disenchantment's `DisabledWorldE2E` has been green in every repeat on every cell since T-M12-04.
+
+Infra seen today, not results: repo.opencollab.dev did not serve `text-serializer-nbt-0.2.1.jar` to hosted runners (worked around with a Gradle
+cache write on master runs, Disenchantment#97); GitHub's workflow-dispatch API answered HTTP 500 during an Actions degradation.
+
+**Still open:** T-M12-02 (ViaProxy 1.8.8 stall mechanism, a counted-loop spike); T-M6-109 (the native `CONFIGURATION_STALLED` class); T-M12-05
+(`release.yml` dependency prefetch: needs the maintainer's approval to change a workflow, AGENTS.md section 4); T-M12-08 to T-M12-11 (NetherNet: the ADR
+needs the maintainer's yes, then driver, Geyser cell, BDS spike needs a yes for the BDS binary); T-M8-26. Rows paper@1.21.4 and 1.21.7 stay
+`experimental` until their per-row conformance runs (ADR-0015). Maintainer-only as before: tags, Central, release approvals, deleting the
+scratch folders and worktrees (`C:\pw\T-M12-*`, `m12-cards`, `led`, `led2`, `led3`, `ev-m12*`, `dis-ev-repeat*` and the earlier list).
+
+## Ledger update (2026-11-26): the T-M12 follow-ups, the join stall read from both sides, the final series
+
+**Merged (Proofstone develop `42c0732` plus the correction #233):** T-M12-05 `release.yml` dependency prefetch (#227); T-M12-08 the MPL-2.0 amendment to ADR-0011 (#228; ADR-0021 was already
+accepted); T-M12-09 the NetherNet transport in the Bedrock driver host (#229); T-M12-10 the Geyser cell over NetherNet, `-Dproofstone.geyser.transport=nethernet` (#230);
+T-M12-11 the BDS spike (#231); T-M12-02 the join-stall analysis (#232, corrected in #233). Disenchantment #100 pins `42c0732` in both places and sets `proofstone.version` to `0.2.0`.
+
+| Card | Result |
+|---|---|
+| T-M12-09 | PowerNukkitX 3.0.6 joined through the driver host RPC with `"transport":"nethernet"`, 3 of 3 separate invocations on the final code (a1 to a3, about 2.6 s each). Four reds on the way, each a named cause (see [nethernet.md](../platforms/nethernet.md)) |
+| T-M12-10 | Geyser cell over NetherNet: `ConformanceGeyserTest` 8 tests, 3 reasoned skips, 0 failures, 3 of 3 invocations (acc 1 to 3). Run 1 red: Geyser binds the offer identity's key to the login key. The default stays `both` (RakNet); the choice is a run option, not a `versions.yml` field (the row schema forbids extra keys and belongs to `proofstone-protocol`) |
+| T-M12-11 | BDS 1.26.66.1 accepts the NetherNet transport and a self-made offer identity and still refuses the unsigned login: `MALFORMED_PACKET`, `Connection Request invalid.` (2 of 2). T-M10-02 stays closed |
+| T-M12-02 | Reproduced and read from both sides; see below |
+| T-M12-05, -08 | as above |
+
+**The join stall (`CONFIGURATION_STALLED`).** It is a stall of the **ViaProxy-bridged** cells: every cell below 26.3 is bridged (an earlier note of mine called paper@1.21.11 native; it is not). Counted loops, 2,900 joins on paper@1.8.8 and paper@1.21.11 (500 and 2,400, the latter with the acknowledgement-delay and 50-join control loops): 7 of 500 on 1.8.8
+(4 quiet, where ViaProxy's receive queue from Paper grows unread, 2 of 2 measured; 3 with a ViaProxy `IndexOutOfBoundsException` on the proxy to server leg) and 13 of 1400 on 1.21.11, all of them at join 61 to 98 of a 100-join server,
+none in 500 joins of 50-join loops. On 1.21.11 the client reads exactly the 50 login bytes and flushes its acknowledgement, Paper sends about 800 B and then nothing, every Paper thread is idle. Holding the acknowledgement 10 ms did not prevent it (1 of 500).
+Not shown: why the ViaProxy hop stops. Details and counts: [viaproxy.md](../platforms/viaproxy.md).
+
+**Disenchantment on the final pin.** PR run on `42c0732`: the first run failed to compile on the self-hosted runner (the pom asked for `proofstone` `0.1.0`, the source build publishes `0.2.0`; the previous hosted run's artifact held both versions, so hosted runners were apparently compiling against a cached
+older 0.1.0), fixed in #100; then 7 of 8 cells green and `paper@1.20.6` RED with a `CONFIGURATION_STALLED` stall (`CostFormulaE2E`); its job re-run was green and #100 was merged on that.
+
+| Cell (final series, repeat=5, `42c0732`) | Run | Result |
+|---|---|---|
+| paper@26.3 | 45751664778 | **5 of 5 clean** (256 tests, 0 failures, 1 reasoned skip) |
+| folia@26.3 | 45772976805 | RED: `BedrockMenuE2E.aPrefixDetectedPlayerGetsTheChestMenuAndOthersDoNot` failed in 2 of 5 repeats: `WARN ServerCommonPacketListenerImpl: <player> was kicked for floating too long!` (vanilla anti-fly kick; the error-log guard turns it into a failure). Nothing in Proofstone sets `allow-flight`; not a stall |
+| paper@1.21.11, 1.21.7, 1.21.4, 1.20.6, 1.20.4, 1.18.2 | 45755417541, 45758203083, 45761194803, 45764183745, 45767465556, 45770079495 | **INVALID, no result**: 255 of 256 tests errored in setup, `ViaProxy ... failed to start: Can't get Docker image ghcr.io/viaversion/viaproxy@sha256:46eef05d...: Status 403: error from registry: denied` on the self-hosted runner (`nbg1-cx23-1-Disenchantment-1`). A re-dispatch of paper@1.21.11 (45781335879) gave the same 403. The same cells pulled the image in the PR run an hour earlier |
+
+**Can the project claim "every cell 5 of 5 clean"? No.** Of 8 cells only paper@26.3 is clean in the final series; folia@26.3 has a new, separate red (the floating kick); six bridged cells have no result at all because the runner cannot pull
+the ViaProxy image; and the join-stall class (bridged cells, about 1 per 100 joins late in a long server) is explained only to the ViaProxy hop, not fixed.
+
+**For the maintainer.**
+- The runner's pull of `ghcr.io/viaversion/viaproxy` is refused (403 `denied`): look at its Docker credentials for `ghcr.io` (a stale login makes a public image fail); then re-dispatch the six bridged cells one at a time.
+- `_runner.yml`, `release.yml`, `docs.yml` and `gates.yml` now choose `runs-on` from a runner lookup with `secrets.RUNNER_TOKEN`; an automated security review flagged that the secrets-bearing release jobs (`maven`, `images`, `github-release`) can land on a shared persistent self-hosted
+  runner, that `docs.yml`'s Pages deploy has `id-token: write` there, and that the token lookup is reachable from `pull_request` workflows (`gates.yml`). Not changed by me (AGENTS.md section 4); the review's fixes are hosted `ubuntu-latest` for those jobs or ephemeral
+  runners in a restricted group.
+- Candidate fixes that need their own card: `allow-flight=true` in the cells (floating kick); ViaProxy debug logging and a fresh ViaProxy every 40 joins to tell a per-proxy count from a per-server one.
+
+**Scratch for manual deletion** (outside any repository): `C:\pw\ev-m1209`, `ev-m1209-*.out`, `ev-m1210`, `ev-m1211`, `ev-m1202`, `dis-ev-pin42`, `dis-ev-series`, `m1209-scratch`, `nukkit-cache` and `bds-cache` (the two Mojang/PowerNukkitX downloads, never committed),
+`gradle-home-T-M12-*`, the worktrees `T-M12-02`, `-05`, `-08`, `-09`, `-10`, `-11`, `led-1126`, the scripts `m12*.sh`, `m12*.py`, `viawatch.sh`, `dis-series.sh`, and `.claude\worktrees\agent-a73c3f12ea3a78e02` in the main checkout.
+
+## Ledger update (2026-11-28): final hosted repeat series, the join-stall mechanism
+
+**Merged:** Proofstone #235 (T-M12-14, cells allow flight: the folia@26.3 "kicked for floating too long!" red is gone), #236 (T-M12-15, the ViaProxy stall mechanism), #237 (callers read from stack frames; a mitigation rejected). Disenchantment #101 pins develop `adc5532` in both places (`proofstone.version` stays 0.2.0).
+
+**Pin-bump evidence.** The PR's own e2e run landed on the self-hosted runner, whose pull of the ViaProxy image from ghcr.io is refused (`403 denied`), so its bridged cells are INVALID, not results. Hosted run 45800502383 (evidence branch, hosted-only runner pick, never merged): all 8 cells green on attempt 2. Attempt 1: paper@1.21.7 a Maven Central transfer error (infra); paper@1.18.2 `StatsE2E.anAnvilDisenchantDoesNotTouchTheGrindstoneCounters` red once (expected `disenchants=1`, was 0), which is a finding: the counters are read right after the post-event, and a later 5-repeat series on that cell was clean. Both jobs were re-run as failed jobs only (the re-run also repeated the 1.18.2 red). folia@26.3 green on the first attempt.
+
+**Repeat series, `-Dproofstone.repeat=5`, hosted runners, one cell at a time, evidence branches (never merged):**
+
+| cell | pin | run | result |
+|---|---|---|---|
+| paper@26.3 | 42c0732 | 45789459751 | 5 of 5 clean |
+| paper@1.21.11 | 42c0732 | 45794683733 | RED: 1 `CONFIGURATION_STALLED` join stall (the flake gate then reported the differing verdicts) |
+| paper@1.21.7 | 42c0732 | 45800130919 | 5 of 5 clean |
+| paper@1.21.4 | adc5532 | 45809125324 | RED: 1 `CONFIGURATION_STALLED` join stall |
+| paper@1.20.6 | adc5532 | 45813438154 | 5 of 5 clean |
+| paper@1.20.4 | adc5532 | 45817843881 | 5 of 5 clean (6 reasoned skips) |
+| paper@1.18.2 | adc5532 | 45821842312 | 5 of 5 clean |
+| folia@26.3 | adc5532 | 46111043236 | 5 of 5 clean |
+
+The first three ran on the older pin because the series was moved to `adc5532` after paper@1.21.7; the pin differs only by the allow-flight change. Earlier on the self-hosted runner: paper@26.3 5 of 5 clean, folia@26.3 red (the floating kick, fixed), the six bridged cells INVALID (image pull 403). Master's scheduled e2e on 2026-11-26 (run 45819726516) had a join stall on paper@1.21.4; the one on 2026-11-27 (run 45996689457) is INVALID (self-hosted 403 on six bridged cells).
+
+**Is "every cell 5 of 5 clean" met? No.** 6 of 8 cells were clean in their series and 2 (paper@1.21.11, paper@1.21.4) were red with one join stall each. Both are bridged cells, and the stall is a known defect of the pinned ViaProxy, not of a test.
+
+**The join stall (T-M12-15).** A data race in ViaProxy's `ChannelUtil` (pinned `3e81750`, same on upstream master): the compression pair (`CompressionPacketHandler.handleP2S`, restored from a write listener on the client channel's loop) and the login pair (`LoginPacketHandler.handleP2S`, restored by the acknowledgement's listener) disable and restore auto-read on the server channel without a lock; one interleaving leaves auto-read off, ViaProxy stops reading Paper, and the client times out at `CONFIGURATION_STALLED`. Shown: the call order of a caught stall, 14 harmless occurrences of the race in 700 joins, the callers by stack frame (200 joins), and a stress test of the unmodified class (8 of 600000 left auto-read off). Not shown: the flag value of the stalled join after its last restore. Rejected mitigation: `NETWORK_COMPRESSION_THRESHOLD=-1` (the compression handler still runs in 101 of 101 joins and a stall still came). No retry, pin change or patched ViaProxy was done; that is the maintainer's decision.
+
+**Still open (maintainer):**
+- Report the race upstream (ViaVersion/ViaProxy; text in T-M12-15 of [M12-followups.md](tasks/M12-followups.md)); decide on a newer ViaProxy pin once fixed.
+- The self-hosted runner's ghcr.io pull is refused (403): look at its Docker credentials. Until then the PR e2e gate of Disenchantment cannot be green on bridged cells when that runner is picked.
+- An automated security review flagged the runner selection (`_runner.yml`, `RUNNER_TOKEN`, secrets-bearing release jobs and the Pages deploy on a shared persistent self-hosted runner, token lookup reachable from `pull_request` in `gates.yml`). Not changed.
+- Rows paper@1.21.4 and 1.21.7 stay `experimental` until per-row conformance evidence (ADR-0015). T-M8-26 not started. Tags, Central and image publishing are untouched.
+- Delete scratch (not inside a repo): in `C:\pw`: `T-M12-*`, `led*`, `dis-ev-*`, `gradle-home-*`, `vp-image`, `vp-stress`, `viaproxy-build`, `viaproxy-src`, `m1209-scratch`, `nukkit-cache`, `bds-cache`, `ev-m12*`, `t1215-*`, `t1216*`, `dis-series*`; and `C:\Users\honzi\Documents\GitHub\Proofstone\.claude\worktrees\agent-a73c3f12ea3a78e02`, the untracked `CONTINUATION-PROMPT.md`, and the evidence branches `test/series-hosted`, `test/series-hosted2`, `test/pin-hosted` in Disenchantment.
+
+## Ledger update (2026-11-28, final): the join stall is fixed; every cell 5 of 5 clean
+
+**This supersedes the "is every cell 5 of 5 clean? No" and "no mitigation" statements of the update above.**
+
+**Merged:** Proofstone #239 (T-M12-17: ViaProxy starts with `--compression-threshold -1`; `ViaProxyFlagsTest`); Disenchantment #102 pins `f5e8f76` in both places (`PROOFSTONE_REF`, `proofstone.ref`; `proofstone.version` stays 0.2.0).
+
+**Fix.** The race in ViaProxy's `ChannelUtil` needs two overlapping auto-read pairs on the server channel. The compression pair runs only when ViaProxy's own `--compression-threshold` is above -1 (default 256). With `-1` the pair does not exist (diagnostic proxy: no `CompressionPacketHandler` call in 101 joins). The first attempt, the server's `NETWORK_COMPRESSION_THRESHOLD=-1`, was the wrong knob and did not help (T-M12-16). Local evidence on c02, `-Dproofstone.repeat=100`: **0 stalls in 1000 bridged joins** (paper@1.21.11 500, paper@1.8.8 500; baseline 13 in 1400 and 7 in 500). `:conformance:smoke` green in 3 separate invocations (paper@1.8.8 and paper@1.21.11), XML read.
+
+**Repeat series on the fixed pin `f5e8f76`, `-Dproofstone.repeat=5`, hosted runners, one cell per run (evidence branch `test/series-hosted3`, never merged):**
+
+| cell | run | k of n clean | tests run | skipped |
+|---|---|---|---|---|
+| paper@26.3 | 46120320657 | 5 of 5 | 256 | 1 |
+| paper@1.21.11 | 46122757843 | 5 of 5 | 256 | 1 |
+| paper@1.21.7 | 46125750276 | 5 of 5 | 256 | 1 |
+| paper@1.21.4 | 46128642811 | 5 of 5 | 256 | 1 |
+| paper@1.20.6 | 46130732948 | 5 of 5 | 256 | 1 |
+| paper@1.20.4 | 46132647175 | 5 of 5 | 256 | 6 (reasoned) |
+| paper@1.18.2 | 46134355369 | 5 of 5 | 256 | 6 (reasoned) |
+| folia@26.3 | 46136687798 | 5 of 5 | 256 | 1 |
+
+All 8 runs: failures 0, errors 0, 0 join-stall reports. Skips carry reasons and are skips, not passes.
+
+**Is "every cell 5 of 5 clean" met? Yes**, on `f5e8f76`: 8 of 8 cells, 5 of 5 repeats each, on hosted runners. Limits: n is 5 per cell (about 1 in 100 stalls before the fix, so 40 bridged-or-not repeats is modest evidence on its own; the 1000 local joins carry the statistical weight). Disenchantment's own PR e2e run on #102 landed on the self-hosted runner and is INVALID (ghcr.io pull 403), so its red bridged cells are not results.
+
+**Still open (maintainer):**
+- File the race upstream (ViaVersion/ViaProxy; text in T-M12-15 of [M12-followups.md](tasks/M12-followups.md)). The race is still in ViaProxy; the cells no longer reach it.
+- Self-hosted runner: ghcr.io pull refused (403); until fixed, PR e2e on Disenchantment is invalid for bridged cells whenever that runner is picked.
+- Runner-selection security review flag (`_runner.yml`, `RUNNER_TOKEN`, secrets-bearing jobs on a shared persistent runner). Not changed.
+- Rows paper@1.21.4 and 1.21.7 stay `experimental` until per-row conformance evidence (ADR-0015). T-M8-26 not started. Tags, Central and image publishing untouched.
+- Delete scratch (outside any repo): in `C:\pw`: `T-M12-*`, `led*`, `dis-ev-*`, `gradle-home-*`, `vp-image`, `vp-stress`, `viaproxy-build`, `viaproxy-src`, `m1209-scratch`, `nukkit-cache`, `bds-cache`, `ev-m12*`, `t121*`, `dis-series*`; the worktree `.claude/worktrees/agent-a73c3f12ea3a78e02`; the untracked `CONTINUATION-PROMPT.md`; Disenchantment evidence branches `test/series-hosted`, `test/series-hosted2`, `test/series-hosted3`, `test/pin-hosted`.
+
+## Ledger update (2026-11-28, closing): maintainer items done
+
+- **Upstream report filed:** [ViaVersion/ViaProxy#816](https://github.com/ViaVersion/ViaProxy/issues/816) (the race in `ChannelUtil`, evidence and the `--compression-threshold -1` workaround).
+- **Runner hardening:** Disenchantment #103 (merged, its own PR e2e ran hosted: 8 of 8 cells green) runs e2e and release on hosted runners only (`hosted-only: true`): the self-hosted runner's ghcr.io 403 no longer makes PR e2e invalid, and the release job (contents:write, Modrinth/CurseForge tokens) leaves the shared persistent runner. This addresses the runner-selection review flag. The runner's own Docker credentials are still broken; it is now unused by e2e and release.
+- **T-M8-26:** started on request, closed at its first step: a pre-patched Mojang jar is rejected (AGENTS.md: never commit or ship Mojang binaries). See the card.
+- **paper@1.21.4 and 1.21.7** stay `experimental` (ADR-0015 needs per-row conformance evidence; the hosted series is not that).
+- **Scratch and evidence branches** cleaned up.
+
+## Ledger update (2026-11-28, rows): paper@1.21.4 and paper@1.21.7 are `required`
+
+T-M12-18 found two failures on the per-row runs; T-M12-19 cleared both (the data pack's formats; C-I01's unsupported-tag fixture, which paper@1.21.4 coerced itself, so no agent change) and promoted both rows on a clean run: 28 tests, 0 failures, 0 errors, 7 reasoned skips each (ADR-0015). This supersedes "stay `experimental`" in the ledgers above. Open for the maintainer: the self-hosted runner's ghcr.io pull (403; e2e and release no longer use it) and deleting `C:\pw` (a recursive delete outside a repo, which the guard refuses).

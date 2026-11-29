@@ -16,7 +16,7 @@ that were rejected. **Accepted ADRs are not re-decided inside a task.** To chall
 | [0008](0008-versions-yml-single-source-of-truth.md) | `versions.yml` is the single source of truth for the matrix | Accepted |
 | [0009](0009-gradle-monorepo.md) | Gradle monorepo; artefacts usable from Maven and Gradle | Accepted |
 | [0010](0010-ai-first-maintenance-model-tiering.md) | AI-first maintenance with model tiering | Accepted |
-| [0011](0011-licensing.md) | Licensing: Apache-2.0, DCO, NOTICE | Accepted (2026-11-09) |
+| [0011](0011-licensing.md) | Licensing: Apache-2.0, DCO, NOTICE (amended 2026-11-25: MPL-2.0 for unmodified shaded binaries) | Accepted (2026-11-09) |
 | [0012](0012-name.md) | Project name: Proofstone | Accepted |
 | [0013](0013-host-digest-per-java-tag.md) | Host image digest is pinned per Java tag (amends 0008) | Accepted |
 | [0014](0014-haiku-first-and-minimal-ci.md) | Haiku-first execution and minimal CI (amends 0010) | Accepted |
@@ -25,6 +25,7 @@ that were rejected. **Accepted ADRs are not re-decided inside a task.** To chall
 | [0017](0017-mod-platform-packs.md) | Mod platform packs, artefact types and loader rows (Fabric, NeoForge, data packs, resource packs) | Accepted (2026-11-14), amended 2026-11-16 |
 | [0018](0018-bedrock-driver-geyser-cells.md) | Bedrock driver, Geyser cells and an offline login stand-in | Accepted (2026-11-17) |
 | [0019](0019-public-repo-workflows.md) | Public-repo workflows and a develop → main flow (amends 0014) | Accepted (2026-11-18) |
-| [0020](0020-agent-fault-injection.md) | Agent fault injection for "a write fails" scenarios (would amend 0002) | Proposed (2026-11-21) |
+| [0020](0020-agent-fault-injection.md) | Agent fault injection for "a write fails" scenarios (would amend 0002) | Accepted (2026-11-23) |
+| [0021](0021-nethernet-bedrock-driver.md) | NetherNet transport for the Bedrock driver (adds to 0018) | Accepted (2026-11-23) |
 
 Template: [0000-template.md](0000-template.md).

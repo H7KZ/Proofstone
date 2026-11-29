@@ -5,6 +5,40 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
+Fixes, two promoted version rows and an additive Bedrock driver transport. No public API change: `proofstone-api/api-baseline.txt` is
+unchanged since `0.2.0`, and the agent protocol stays `1.3` (no schema, golden or version change), so `0.2.0` test sources compile unchanged.
+
+### Added
+- Bedrock driver host: a NetherNet transport (`transport: "nethernet"` in a session request; RakNet stays the default and a RakNet request is
+  unchanged). HTTP signalling, WebRTC data channels through libdatachannel (natives for Linux glibc x86_64 and aarch64 inside the shaded jar), a
+  self-made offer identity, one handshake attempt, stages `SIGNALLING` and `NETHERNET_CONNECT`. `BedrockDriver(transport, "nethernet")` selects it.
+  Joined PowerNukkitX 3.0.6 through the driver host RPC (T-M12-09, ADR-0021). The login claims of a 1.26.60 client are now sent on every transport.
+
+### Changed
+- Version rows `paper@1.21.4` (build 232, protocol 769) and `paper@1.21.7` (build 32, protocol 772) are added (#214) and are `required` rows
+  (per-row conformance: 28 tests, 0 failures, 7 reasoned skips each; ADR-0015). The conformance data pack now declares formats 61 to 121, and
+  C-I01 uses a tag every version reports as unsupported (T-M12-18, T-M12-19).
+- `spigot@26.3` is re-pinned to the image digest three fresh builds agree on (T-M12-13).
+- The `release` workflow downloads the dependencies before the gates and the publish build, retrying only a dependency download error
+  (T-M12-05). Hosted `gates` runs on GitHub-hosted runners (#215).
+- Geyser cell: `-Dproofstone.geyser.transport=nethernet` runs the cell with `bedrock.transport: nethernet` and the Bedrock driver over NetherNet;
+  the default stays `both` (RakNet). C-G01 to C-G05 are green over NetherNet. The NetherNet offer identity now uses the session's own key, which
+  Geyser requires to match the login (T-M12-10).
+
+### Fixed
+- Java driver (`drivers:mcpl`): a join the server ends early names the stage it stopped at instead of a bare disconnect (T-M12-01).
+- Bridged cells no longer stall a join after `LoginFinished` (about 1 in 100 before): ViaProxy starts with `--compression-threshold -1`, which removes the second auto-read pair of a data race in ViaProxy's `ChannelUtil` (0 stalls in 1000 bridged joins; T-M12-15, T-M12-17).
+- Paper-family and loader cells set `allow-flight=true`: the vanilla anti-fly check kicked a test client with `was kicked for floating too long!`, which the
+  error-log guard turned into a red test (folia@26.3, Disenchantment's `BedrockMenuE2E`, 2 of 5 repeats, seen in a slow first repeat; why the client floated was not reproduced; T-M12-14).
+- Bukkit agent: a console command's reply is captured on servers that log asynchronously (Paper 1.16.5, Log4j `AsyncLogger`): the capture waits
+  for its own end marker before it detaches, so `list` no longer comes back blank and the paper@1.16.5 cell passes its conformance (T-M12-12).
+- Bukkit agent: `GET /v1/datapacks` no longer fails with `zip file closed` on paper@1.18.2; it loads Paper classes through the server's class
+  loader and finds the pack name on a public interface (T-M12-03).
+- Bukkit agent: `patchConfig` restore loads the snapshot into the plugin's existing config object instead of calling `reloadConfig()`, so a
+  plugin that holds `getConfig()` since `onEnable` sees patches made after a restore (T-M12-04, C-C03).
+
 ## [0.2.0] - 2026-11-21
 
 API additions found by the Disenchantment plugin end-to-end suite, two Java-driver fixes and spike notes. It is `0.x`, but the public API

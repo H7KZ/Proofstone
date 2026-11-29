@@ -66,6 +66,85 @@ Local real-server runs, one full `:conformance:run` per row, through this ViaPro
   `IndexOutOfBoundsException` in `S2CLoginCompressionPacket.read` (and `ERROR IN Protocol1_20_2To1_20_3 IN REMAP OF DISGUISED_CHAT`);
   seen both times at join 42 or 43 of a 100-join cell. _1.8.8 (bridged) · ROADMAP "T-M6-109 differential runs"_
 
+### The join stall after `LoginFinished`: counted loops and both sides (T-M12-02, 2026-11-26)
+
+Tooling: [scripts/spike/join-stall/](../../scripts/spike/join-stall/) (`loop.sh`, `viawatch.sh`, `client-raw-io-diagnostic.patch`). Each loop is one locked invocation, Windows 11, Docker Desktop:
+
+```bash
+PROOFSTONE_ACCEPT_EULA=true bash scripts/spike/join-stall/loop.sh build/spike/join-stall/<run> 100 paper@1.8.8 ViaProxy.jar
+PROOFSTONE_ACCEPT_EULA=true bash scripts/spike/join-stall/loop.sh build/spike/join-stall/<run> 100 paper@1.21.11 itzg/minecraft-server dump
+```
+
+It runs `:conformance:run -Dproofstone.repeat=<n>` on smoke c02 (one cell boot, n joins one after another) and a read-only watcher of the container's sockets
+(`/proc/net/tcp` and `tcp6`), its `eth0` byte counters and, with `dump`, one JVM thread dump of the Paper server when a join sits at `UUID of player ...`.
+
+| Loops | Cell | Joins | Stalls (k of n) | Where |
+|---|---|---|---|---|
+| L1 to L5 (100 each) | paper@1.8.8, bridged | 500 | 7 of 500: L1 runs 92, 97; L2 36, 87; L4 40; L5 9, 100 (L3 none) | below |
+| N1 to N14 (100 each) | paper@1.21.11, **bridged** (client 777, server 774) | 1400 | 13 of 1400: runs 62, 74, 78 (N1); 74, 98 (N3); 94 (N4); 61, 64 (N7); 67 (N8); 76 (N9); 87 (N11); 74, 85 (N14) | below |
+| D1 to D5 (100 each, login acknowledgement held 10 ms) | paper@1.21.11, bridged | 500 | 1 of 500 (D2 run 74, ack written 19 ms after `LoginFinished`) | below |
+| S1 to S10 (50 each) | paper@1.21.11, bridged | 500 | 0 of 500 | below |
+
+**Bridged paper@1.8.8, 7 stalls, two shapes (both: ViaProxy logs `Connected successfully! Switching to CONFIGURATION state` and never `Configuration finished!`, Paper has the player in):**
+- **Shape Q, quiet, 4 of 7 (L1 runs 92, 97; L5 runs 9, 100).** No error in ViaProxy's log; Paper logs `lost connection: Timed out` about 29 s later. In L5, where the watcher worked
+  (the L1 watcher saw nothing: it read IPv4 only), both stalls show the same picture: **ViaProxy's socket to Paper holds an unread receive queue from the first second (about 3.8 KB) that
+  grows for the whole stall (3.7 to 4.4 KB over 29 s)**, with an empty send queue. Paper kept sending (its keepalives) and ViaProxy read none of it. So ViaProxy stops reading its server
+  connection: that is the lost `restoreAutoRead` the source read suggested (`LoginPacketHandler` disables auto-read at login success; only the client's `LoginAcknowledged` handler restores it). Shown: the
+  proxy does not read the server socket. Not shown: the line of code that fails to restore it.
+- **Shape E, exception, 3 of 7 (L2 runs 36, 87; L4 run 40).** ViaProxy logs `Caught unhandled netty exception`: `DecoderException: IndexOutOfBoundsException: readerIndex(1) + length(1) exceeds writerIndex(1)` on the proxy to server
+  leg (the `S2CLoginCompressionPacket.read` shape of T-M6-109), and Paper logs `Connection reset by peer` in the same second. The proxy closes its server channel and says nothing to the client, which waits.
+- Clean controls: 493 of 500 joins. The client's own transcript is empty on a failed repeat (an evidence gap of the harness, not fixed here).
+- The watcher of L1 was broken (IPv4 only, the container match truncated); L1 is counted for the stalls, not for the queue evidence.
+
+**Bridged paper@1.21.11 (client protocol 777 through ViaProxy to Paper 774), 13 of 1400 joins: after `LoginFinished` the server sends nothing more.** The client logs `CONFIGURATION_STALLED` (login
+  acknowledged, configuration never finished), the harness shows `could not join ... disconnect.endOfStream` at +30 s. This is the stall of Disenchantment's hosted runs (its cells below 26.3 are all bridged). Counted loops, both sides, of one stalled join:
+  - **Client** (raw reads and writes at the head of the Netty pipeline, `client-raw-io-diagnostic.patch`): writes 17 B (intention) and 28 B (hello) at +1 ms, **reads exactly 50 B** (login compression and
+    `LoginFinished`) at +42 ms, **writes the 3 B `LoginAcknowledged` and the write completes** (+42 ms), then nothing for 29.6 s until the connection closes. The reads were recorded in 11 stalls: all 11 are exactly 50 B (in two reads of 4 B and 46 B in 5 of them); the writes in the last 3 (N14 twice, D2): all 3 show the acknowledgement written and flushed.
+  - **Server:** the log has `UUID of player X is ...` and no `logged in`; 29 s later `lost connection: Timed out`. Paper's `eth0` sends about 800 B for the join and then only 77 B background pulses, where a clean join
+    puts 36 to 70 KB on the wire. Socket queues are empty both ways. **A thread dump 19 s into the stall shows every thread idle**: the server thread parked between ticks, all four Netty IO threads in `epollWait`,
+    the login thread pool idle. No deadlock, no busy thread. Paper is waiting and the client is waiting.
+  - **Count and timing.** All 13 stalls fall at join 61 to 98 of a 100-join server (71 to 148 s after boot, so it is the join count, not the uptime). Ten loops of 50 joins gave **0 stalls in 500** (about 4.6 expected
+    if the count did not matter, p about 0.01). One identity repeats beyond chance: repeat 74 (`Tc8a136e9`) stalled in 4 of 14 loops.
+  - **Where it holds:** ViaProxy logs `Connected successfully! Switching to CONFIGURATION state` for the stalled join and never `Configuration finished!`, as for 1.8.8. The three hops are client, ViaProxy, Paper: the bytes
+    the client got and what Paper sent were measured, ViaProxy's own state was not. A Paper that is idle and silent is what a server waiting for a `LoginAcknowledged` that ViaProxy never forwarded looks like; so is a stalled ViaProxy.
+  - **Excluded:** the driver not sending the acknowledgement (it is written and flushed); the client not reading (the bytes never arrive); a busy or blocked server (idle threads, empty queues); load (the loops ran idle, and
+    a stressor gave the same rate in T-M6-109); an acknowledgement that arrives too early (holding it 10 ms gave 1 stall in 500, with the ack written 19 ms after `LoginFinished`: not prevented).
+  - **Not shown:** why the hop between the client's acknowledgement and Paper stops there, and why it needs about 60 earlier joins on one ViaProxy. Next experiments: ViaProxy's debug log for the stalled join (`-Dviaproxy...` or the CLI debug flag, not tried), a loop with a fresh ViaProxy every 40 joins (the count is per proxy or per server?), a native 26.3 loop for the control.
+    _paper@1.21.11 (bridged) · T-M12-02_
+
+### The mechanism: an unsynchronised auto-read stack in ViaProxy (T-M12-15, 2026-11-26)
+
+**Result: the stall is a data race in ViaProxy's `ChannelUtil` (pinned 3.4.15-SNAPSHOT, `3e81750`). It leaves the proxy's server channel with auto-read off for good, so ViaProxy never reads Paper again.**
+Upstream `master` has the same code (checked 2026-11-26). Nothing in Proofstone, the driver or Paper is involved.
+
+The code: `disableAutoRead` pushes the channel's current auto-read flag on a per-channel `Stack` and sets it false; `restoreAutoRead` throws if the flag is already true, else pops the stack and sets the flag to the popped value.
+Two independent pairs of calls use the **server channel** during one login, on two different event loops:
+1. `CompressionPacketHandler`: disable on the server channel's loop (S2C `LoginCompression`); restore in the write-completion listener of the forwarded packet, which runs on the **client** channel's loop.
+2. `LoginPacketHandler` (S2C `LoginFinished`): disable on the server channel's loop; restore in the write listener of the forwarded `LoginAcknowledged` (`ConfigurationPacketHandler`).
+
+`Stack` methods are synchronised one by one, but "read the flag, push, set the flag" and "check the flag, pop, set the flag" are not atomic, and the two pairs overlap in a window of about a millisecond. The wrong interleaving (the compression restore pops `true` before the login disable pushes, the login disable reads the flag before the compression restore sets it,
+and the login disable sets false after the compression restore sets true) ends with flag `false` and stack `[false]`. The acknowledgement's restore then pops `false` and sets false again: **auto-read stays off, ViaProxy reads nothing more from Paper, Paper waits for the acknowledgement that it already got through ViaProxy's closed read side,**
+and the client times out after 30 s at `CONFIGURATION_STALLED`. The two shapes of the 1.8.8 loops are the same fault seen from outside: the quiet one is the unread receive queue (auto-read off); the `IndexOutOfBoundsException` is a half-read compression packet on the same channel (not shown separately).
+The other outcome of the same race is harmless and common: the acknowledgement's restore finds the flag already true and throws `Race condition detected` inside a write listener, where Netty swallows it.
+
+Evidence (diagnostic build: log lines in `ChannelUtil` and `ConfigurationPacketHandler` compiled into two classes of the pinned jar, `viaproxy-diag-image.sh`; a full rebuild floats the ViaVersion snapshot and does not start):
+- **A stalled join caught with the diagnostic proxy** (loop of 100, bridged paper@1.21.11, 1 stall at join 28, `JoinTimeoutException ... CONFIGURATION_STALLED`). The server channel's calls, in the log's order: `disable (was=true)`, `restore`, `disable (was=false)`, the acknowledgement's `restore`, then **no `Configuration finished!`** and no further auto-read call. A healthy join shows `disable`, `disable (was=false)`, `restore`, `restore`, `disable`, `restore`.
+  The `restore` and the second `disable` swapped places, and the second `disable` read `was=false` although the restore had just run: the lost update.
+- **The same race without the stall, 14 times in 700 joins** (loops of 100 with the popped value logged): the sequence `disable, disable (was=false), restore (popped true)` and then the acknowledgement's restore throwing `Race condition detected` (14 `restore-race` lines, one per such join, every join completed). The flag was `true` in these, because the second `disable`'s set came before the restore's set. The stalled outcome is the narrower interleaving of the two. The 700 joins gave no second stall (1 stall in 800 joins with the diagnostic proxy against 13 in 1400 without; the log lines shift the timing, so the rates are not comparable).
+- **The unmodified class reproduces it alone** (`AutoReadRaceStress.java`: the same call pattern, one thread for the server loop and one for the client loop, an `EmbeddedChannel`, the pinned jar's `ChannelUtil`, no Paper, no network): 3 runs of 200000 iterations left **0, 1 and 7 channels with auto-read false** after the acknowledgement's restore. That is the stall's final state, produced without a server.
+- The earlier counts fit: the race needs two events about a millisecond apart, so it is a per-join probability (a few in a thousand), not a count of joins. The "join 61 to 98" and "0 of 500 in 50-join loops" in the table above are a small-sample pattern; the stress run has no join count at all.
+- **Not shown:** the flag value of the stalled join after its last restore (that stall was caught before the popped value was logged, and no second stall came in 700 joins). The stall is therefore shown as the logged call order plus the stress reproduction of the final state, not as a logged `popped=false`.
+
+- **The two pairs, named by their callers (2026-11-28, diagnostic proxy with stack frames, 200 joins, bridged paper@1.21.11, no stall in these 200).** On the server channel, every join shows `disableAutoRead` from `CompressionPacketHandler.handleP2S:47` and from `LoginPacketHandler.handleP2S:191` (both on the server channel's loop) and `restoreAutoRead` from `CompressionPacketHandler.lambda$handleP2S$0:51` (on the **client** channel's loop) and from `ConfigurationPacketHandler.lambda$handleC2P$0:49` (the acknowledgement's write listener). That is the pairing the mechanism above assumes; it is now read from the frames, not inferred.
+- **Mitigation that did not work: no server compression (T-M12-15).** `NETWORK_COMPRESSION_THRESHOLD=-1` on the Paper container did not remove the first pair, because the compression packet that starts it is ViaProxy's own, not the server's (below). `CompressionPacketHandler.handleP2S` still ran in 101 of 101 joins and a stall came in the first 100.
+- **Mitigation that works: ViaProxy's own `--compression-threshold -1` (T-M12-17).** The first pair runs when `ViaProxy.getConfig().getCompressionThreshold() > -1` at `S2CLoginGameProfilePacket` (`CompressionPacketHandler.java:46`; default 256): ViaProxy then sends its own `S2CLoginCompressionPacket` to the client and holds auto-read off until that write completes. With `-1` the packet is never sent and the pair does not exist. The leg is inside the cell network, so nothing is lost. Core passes the flag (`ViaProxyHost`).
+  With the flag, the diagnostic proxy shows no `CompressionPacketHandler` call in 101 joins (only `LoginPacketHandler.handleP2S:191`, `ConfigurationPacketHandler.handleP2S:78` and the three restores). Counted loops with the flag, bridged, `:conformance:run -Dproofstone.repeat=100` on c02: **paper@1.21.11 0 stalls in 500 joins (5 loops, baseline 13 in 1400, about 4.6 expected), paper@1.8.8 0 stalls in 500 (baseline 7 in 500).** 0 of 1000 against about 11.6 expected is not chance (p about 1e-5).
+  The race in `ChannelUtil` is still in ViaProxy and still worth reporting upstream; the cells no longer reach it.
+
+**What this means for the cells.** Before T-M12-17 every bridged cell (paper@1.21.11 and every cell below 26.3) could stall a join at about 1 in 100 (1.8.8: 7 in 500; 1.21.11: 13 in 1400). Core now starts ViaProxy with `--compression-threshold -1`, which removes the second pair (see above).
+Open for the maintainer: report it upstream (ViaVersion/ViaProxy; the report text is in T-M12-15 of [M12-followups.md](../plan/tasks/M12-followups.md)), and decide on a ViaProxy pin newer than `3e81750` once upstream fixes it (ADR-0008, `updateVersions`).
+Tooling: `scripts/spike/join-stall/` (`viaproxy-diag-image.sh`, `viaproxy-autoread-diagnostic.patch`, `proofstone-viaproxy-image-override.patch`, `AutoReadRaceStress.java`). Not part of any runtime path; `versions.yml`, the pin and the driver are unchanged.
+
 ### Bridged login stall (M5 follow-up, 2026-11-08)
 - **The image's CLI has no username or Bedrock option.** `cli --help` on the pinned image (ViaProxy 3.4.15-SNAPSHOT,
   Java 25) lists `--auth-method` (default NONE), `--proxy-online-mode` (default false), `--chat-signing`,

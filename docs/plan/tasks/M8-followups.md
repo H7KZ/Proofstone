@@ -597,6 +597,8 @@ a pinned artefact and an image or `versions.yml` change (ADR-0008, 0013). Bigger
 
 **Declined (2026-11-17, maintainer's delegate; the maintainer said "decide").** Option A (T-M8-25) removed the failure (loaded arm 10 of 10 green, was 7 of 10), so B has no failure left to fix. B would also ship a pre-patched Mojang server jar as a pinned artefact (redistribution, a new pin chain under ADR-0008 and 0013) and change what a cell runs. Not started, not planned; reopen only if boot time itself becomes the problem.
 
+**Result (2026-11-28).** Started on the maintainer's request and closed at the card's first step: **a pre-patched jar is rejected.** AGENTS.md section 3 says "Never commit ... Mojang/Microsoft binaries. Server jars are downloaded at runtime", and the pre-patched jar is Mojang's server code. A pinned copy would have to be committed or hosted by the project (redistribution), plus a new pin chain under ADR-0008 and 0013. The failure that motivated it is gone (T-M8-25: loaded arm 10 of 10 green) and the join stall is fixed (T-M12-17), so boot time is not a blocker. Reopen only if boot time itself becomes the problem and the maintainer accepts a redistribution decision (an ADR).
+
 **Goal.** Cut the per-boot work that fetches and patches the server (T-M8-24: the Paper jar download and Paperclip's Mojang jar
 download and patch, about 14 s of a 23 s idle bind and 48 s of 57 s loaded), so a boot is shorter and less sensitive to host load.
 
@@ -610,7 +612,8 @@ download and patch, about 14 s of a 23 s idle bind and 48 s of 57 s loaded), so 
 
 **Acceptance.**
 - [x] The maintainer's decision recorded: declined, see above.
-- [ ] If approved: boot time before and after on the same host, idle and loaded, from logs.
+- [x] Reopened 2026-11-28 at the maintainer's request ("start T-M8-26"); the card's own first step decided: a pre-patched jar is not acceptable. Closed without code. Result below.
+- [ ] ~~If approved: boot time before and after on the same host.~~ Not applicable, rejected.
 
 **Verify.**
 `bash scripts/gates.sh --max-workers=1`

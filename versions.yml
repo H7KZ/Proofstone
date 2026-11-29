@@ -34,11 +34,13 @@ platforms:
     rows:
       - { mc: "1.8.8", build: 445, sha256: "7ff6d2cec671ef0d95b3723b5c92890118fb882d73b7f8fa0a2cd31d97c55f86", protocol: 47, status: required, observed: "T-M3-02 2026-11-07: C01 on java8" }
       - { mc: "1.12.2", build: 1620, sha256: "3a2041807f492dcdc34ebb324a287414946e3e05ec3df6fd03f5b5f7d9afc210", protocol: 340, status: required, observed: "T-M3-02 2026-11-07: C01 on java8" }
-      - { mc: "1.16.5", build: 794, sha256: "e67da4851d08cde378ab2b89be58849238c303351ed2482181a99c2c2b489276", protocol: 754, status: required, observed: "T-M3-02 2026-11-07: C01 on java8" }
+      - { mc: "1.16.5", build: 794, sha256: "e67da4851d08cde378ab2b89be58849238c303351ed2482181a99c2c2b489276", protocol: 754, status: required, observed: "T-M3-02 2026-11-07: C01 on java8; T-M12-12 2026-11-25: console reply capture fixed for its async Log4j, C-I01 (bridged, cell conformance included) 3 of 3" }
       - { mc: "1.17.1", build: 411, sha256: "6cc1ee2f94253ce10b5374ed85fffc735a97d8f1b64db293683dfa24dd3cc05f", protocol: 756, status: required, observed: "T-M3-02 2026-11-07: C01 on java16" }
       - { mc: "1.18.2",  build: 388, sha256: "0578f18f4d632b494b468ec56b3b414b5b56fea087ee7d39cf6dcdf4c9d01f05", protocol: 758, status: required, observed: "prototype 8/8" }
       - { mc: "1.20.4", build: 499, sha256: "cabed3ae77cf55deba7c7d8722bc9cfd5e991201c211665f9265616d9fe5c77b", protocol: 765, status: required, observed: "T-M3-02 2026-11-07: C01 on java17" }
       - { mc: "1.20.6", build: 151, sha256: "4b011f5adb5f6c72007686a223174fce82f31aeb4b34faf4652abc840b47e640", protocol: 766, status: required, observed: "T-M3-02 2026-11-07: C01 on java21" }
+      - { mc: "1.21.4", build: 232, sha256: "5ee4f542f628a14c644410b08c94ea42e772ef4d29fe92973636b6813d4eaffc", protocol: 769, status: required, observed: "2026-11-24 Disenchantment e2e (52 tests, 1 reasoned skip): 3 of 3 clean; T-M12-19 2026-11-28: per-row :conformance:run, 28 tests, 0 failures, 0 errors, 7 reasoned skips (ADR-0015); hosted e2e 8 of 8 cells 5 of 5 clean on f5e8f76" }
+      - { mc: "1.21.7", build: 32, sha256: "83838188699cb2837e55b890fb1a1d39ad0710285ed633fbf9fc14e9f47ce078", protocol: 772, status: required, observed: "2026-11-24 Disenchantment e2e (52 tests, 1 reasoned skip): 2 of 3 clean, 1 CONFIGURATION_STALLED join stall (harness, not plugin); T-M12-19 2026-11-28: per-row :conformance:run, 28 tests, 0 failures, 0 errors, 7 reasoned skips (ADR-0015); hosted e2e 8 of 8 cells 5 of 5 clean on f5e8f76" }
       - { mc: "1.21.11", build: 132, sha256: "5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba", protocol: 774, status: required, observed: "prototype 8/8" }
       - { mc: "26.1.2",  build: 74,  sha256: "1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7", protocol: 775, status: required, observed: "prototype 8/8 (mineflayer 26.1)" }
       - { mc: "26.2", build: 135, sha256: "ef3dbc68b013deafdbbee3bebf1ba351671ebcda94a8f136809b7532d5ba2fe1", protocol: 776, status: required, observed: "T-M3-02 2026-11-07: C01 on java25" }
@@ -97,7 +99,7 @@ platforms:
       # jar's byte hash. A cache miss that builds a different digest fails loudly (docs/platforms/spigot.md).
       - { mc: "1.8.8", sha256: "34091112f3f9f8c0e17cb79c88bf3c244801648e395eb4f0cb95eb8c27781c9b", protocol: 47, status: required, observed: "T-M5-05 2026-11-08: BuildTools 201 on java8, 3m31s" }
       - { mc: "1.21.11", sha256: "4aae5835adcd683c9ed7b7a78851dec718173b6dff854f09e1c10f654c0d5ca0", protocol: 774, status: required, observed: "T-M5-05 2026-11-08: BuildTools 201 on java21 (manual build of the pinned rev, then cell run)" }
-      - { mc: "26.3", sha256: "22b5f5b31d000eed1dfbf21995a168ec93352a79842c34526b8b543cf086e78d", protocol: 777, status: required, observed: "T-M5-05 2026-11-08: BuildTools 201 on java25 (manual build of the pinned rev, then cell run)" }
+      - { mc: "26.3", sha256: "38d584f90a98d569b76cb85e2cabd4c36b717e162bc6940bfcd07e1babb657da", protocol: 777, status: required, observed: "T-M12-13 2026-11-25: re-pinned; three fresh BuildTools 201 builds on java25 gave this one content digest, the 2026-11-08 pin (22b5f5b3...) no longer builds (upstream branch moved); smoke C01 and C02 on the new pin in three invocations" }
 
 # Schema 3 (ADR-0016): proxies and the backend rows they are paired with. A topology cell is one proxy row plus a backend
 # row set; its identity is <proxy>@<version>+<platform>@<mc>. Hand-pinned, as the first rows were: `updateVersions` does not
