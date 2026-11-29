@@ -2724,4 +2724,7 @@ protocol `1.3` unchanged). PRs #244 (version and CHANGELOG), #246 (`main` merged
 stats SQLite fix since 6.6.0). PR e2e (hosted, run 46254918699): 8 of 8 cells, 52 tests each, 0 failures, 0 errors; skips are the reasoned
 `SkippedScenariosE2E` (1) and, on paper@1.18.2 and 1.20.4, the break-speed skip (1). Tag `v6.6.1`, release run 46258851592: GitHub Release with
 `Disenchantment-6.6.1.jar`, Modrinth version `WSlw1a3f` listed. **CurseForge upload failed** (`400 Invalid game version ID: 8830 belongs to an
-invalid dependency`, the id MCReleaser maps `1.18` to); the same error hit 6.6.0, and the job reports success regardless. Open.
+invalid dependency`, the id MCReleaser maps `1.18` to); the same error hit 6.6.0, and the job reports success regardless. Fixed the same day: Disenchantment #105 uploads to CurseForge as a Bukkit plugin
+(dev.bukkit.org game version type `bukkit`; MCReleaser's CurseForge platform supports mod projects only) and fails the job on a refused
+upload. Dry run 46265294451 resolved all 31 `GAME_VERSIONS`; `curseforge-only` run 46265503774 uploaded 6.6.1 as CurseForge file `9893081`
+(listed on the project page after CurseForge moderation). #106 documents the release process.
