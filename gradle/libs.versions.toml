@@ -22,7 +22,7 @@ cloudburst-math = "2.0-20220327.162752-1"
 libdatachannel = "0.24.6.0-20261105.085043-11"
 json-schema-validator = "1.5.9"
 # Proofstone's own version. Examples build and read it from mavenLocal (T-M6-04); released versions are also on Maven Central.
-proofstone = "0.2.0"
+proofstone = "0.2.1"
 # Compile-only API of the example Paper plugin (T-M6-04). Build 244 is the paper@26.3 row of versions.yml. Stable release
 # on repo.papermc.io, not a snapshot. Paper 26.3 classes are Java 25 bytecode.
 paper = "26.3.build.244-stable"
