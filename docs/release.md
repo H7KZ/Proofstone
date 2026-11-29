@@ -122,7 +122,9 @@ Environment (names only, never commit values):
 | `GHCR_TOKEN` | Token with `write:packages` (classic) or packages write (fine-grained) |
 | `PROOFSTONE_RELEASE_CONFIRM` | Must be `yes-push` for `--push` |
 
-Unverified: pulling by digest (acceptance of T-M6-02). Nothing has been pushed yet.
+Pulled by digest (acceptance of T-M6-02): the `v0.2.1` release pushed `ghcr.io/h7kz/proofstone-mineflayer-ref:0.2.1-ctx010be9f95240`
+(`sha256:dec4cf441d31907fdce3f37a32999f0fb1969be215fcd38eedd7095eb35efbe3`); the package is public and `docker manifest inspect` by that digest
+resolves (2026-11-29).
 
 ## Releasing 0.2.0 (maintainer runbook, T-M11-12)
 
@@ -214,6 +216,15 @@ The Central-only clean-room check (`scripts/consumer-cleanroom.sh`) cannot run b
 
 The results of the commands above, with the commit they ran on, are in the PR body of T-M11-12. They are evidence for that commit
 only; re-run them on the release commit if `develop` moved.
+
+## Releasing 0.2.1 (2026-11-29, what was done)
+
+The `0.2.0` runbook above, with the maintainer's delegation: an agent ran every step except **Publish** in the Central Portal, which the
+maintainer pressed. Order: preparation PR #244 into `develop`; #246 merged `main` back into `develop` first, because `main` held commits
+`develop` did not (3771854 and the earlier release merges) and the release PR #245 conflicted; #245 `develop → main`; annotated tag `v0.2.1`
+on `d93f08c`; the `release` run approved through the environment's pending-deployments API; Central deployment
+`70477c85-0a22-4dd1-962c-80ea5365bf96` published by the maintainer; the draft GitHub Release given the CHANGELOG notes and published.
+Lesson: do step 10 (merge `main` back into `develop`) after every release, or the next release PR conflicts.
 
 ## Gotchas
 

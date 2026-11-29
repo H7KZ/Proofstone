@@ -2705,3 +2705,23 @@ All 8 runs: failures 0, errors 0, 0 join-stall reports. Skips carry reasons and 
 ## Ledger update (2026-11-28, rows): paper@1.21.4 and paper@1.21.7 are `required`
 
 T-M12-18 found two failures on the per-row runs; T-M12-19 cleared both (the data pack's formats; C-I01's unsupported-tag fixture, which paper@1.21.4 coerced itself, so no agent change) and promoted both rows on a clean run: 28 tests, 0 failures, 0 errors, 7 reasoned skips each (ADR-0015). This supersedes "stay `experimental`" in the ledgers above. Open for the maintainer: the self-hosted runner's ghcr.io pull (403; e2e and release no longer use it) and deleting `C:\pw` (a recursive delete outside a repo, which the guard refuses).
+
+## Ledger update (2026-11-29): 0.2.1 released, Disenchantment 6.6.1
+
+**Proofstone 0.2.1 is on Maven Central** (patch: fixes, paper@1.21.4 and 1.21.7 `required`, the NetherNet transport; `api-baseline.txt` and
+protocol `1.3` unchanged). PRs #244 (version and CHANGELOG), #246 (`main` merged back into `develop`; the release PR conflicted without it),
+#245 (`develop → main`). Tag `v0.2.1` on `d93f08c`; `release` run 46254838313 green (verify, maven, images, github-release).
+
+| Check | Result |
+|---|---|
+| Local pre-flight on c0d9ba3 | `scripts/gates.sh` OK (146 suites, 1165 tests, 0 skipped/failures/errors); `:conformance:smoke` 8/8; `release-maven.sh --dry-run` OK; Gradle example e2e paper@26.3 2/2 |
+| Central | deployment `70477c85-0a22-4dd1-962c-80ea5365bf96`, published by the maintainer; repo1: pom, jar, sources, javadoc, `.pom.asc`, `.jar.asc` HTTP 200 for all four artefacts (24 of 24) |
+| GHCR | `ghcr.io/h7kz/proofstone-mineflayer-ref:0.2.1-ctx010be9f95240`, `sha256:dec4cf441d31907fdce3f37a32999f0fb1969be215fcd38eedd7095eb35efbe3`, public, resolves by digest (closes T-M6-02's "pull by digest" open point) |
+| GitHub Release | `v0.2.1` published, body = CHANGELOG section |
+| `scripts/consumer-cleanroom.sh all 1` against Central | GREEN: gradle-run-1 and maven-run-1, each 2 tests, 0 skipped, 0 failures, 0 errors; every `io.github.h7kz.proofstone` 0.2.1 file from `repo.maven.apache.org` |
+
+**Disenchantment 6.6.1:** #104 pins the `v0.2.1` tag (`d93f08c`) in `e2e.yml` and `e2e/pom.xml`, `proofstone.version` 0.2.1, plugin 6.6.1 (the
+stats SQLite fix since 6.6.0). PR e2e (hosted, run 46254918699): 8 of 8 cells, 52 tests each, 0 failures, 0 errors; skips are the reasoned
+`SkippedScenariosE2E` (1) and, on paper@1.18.2 and 1.20.4, the break-speed skip (1). Tag `v6.6.1`, release run 46258851592: GitHub Release with
+`Disenchantment-6.6.1.jar`, Modrinth version `WSlw1a3f` listed. **CurseForge upload failed** (`400 Invalid game version ID: 8830 belongs to an
+invalid dependency`, the id MCReleaser maps `1.18` to); the same error hit 6.6.0, and the job reports success regardless. Open.
